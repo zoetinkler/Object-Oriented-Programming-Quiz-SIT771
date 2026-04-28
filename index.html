@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OOP Interactive Quiz — SIT771</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'DM Sans', sans-serif; background: #f1f5f9; color: #1e293b; min-height: 100vh; }
+
+#header {
+  border-bottom: 1px solid #e2e8f0; padding: 13px 20px;
+  display: flex; justify-content: space-between; align-items: center;
+  position: sticky; top: 0; background: #ffffff; z-index: 10;
+  box-shadow: 0 1px 4px rgba(0,0,0,.06);
+}
+#header-title { font-family: 'IBM Plex Mono', monospace; font-size: 15px; font-weight: 600; color: #1e293b; }
+#header-title .cs { color: #7c3aed; }
+#header-sub { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+#header-score { font-size: 12px; color: #94a3b8; font-family: monospace; }
+
+#prog-track { height: 3px; background: #e2e8f0; }
+#prog-fill  { height: 100%; width: 0; background: linear-gradient(90deg,#7c3aed,#0891b2); transition: width .5s; }
+
+#nav-dots { padding: 10px 20px; border-bottom: 1px solid #e2e8f0; display: flex; gap: 6px; overflow-x: auto; background: #ffffff; }
+.ndot {
+  width: 44px; height: 28px; border-radius: 7px; border: 1px solid #e2e8f0; cursor: pointer;
+  font-size: 9px; font-weight: 700; letter-spacing: .04em;
+  background: #f8fafc; color: #94a3b8; font-family: 'DM Sans', sans-serif; transition: all .15s;
+}
+.ndot.active    { background: rgba(124,58,237,.1); color: #7c3aed; outline: 2px solid #7c3aed; outline-offset: 2px; border-color: #7c3aed; }
+.ndot.done-ok   { background: rgba(22,163,74,.1);  color: #16a34a; border-color: #16a34a; }
+.ndot.done-fail { background: rgba(185,28,28,.1);  color: #b91c1c; border-color: #b91c1c; }
+
+#main    { max-width: 720px; margin: 0 auto; padding: 20px 16px 60px; }
+#summary { display: none; max-width: 560px; margin: 0 auto; padding: 32px 20px 60px; }
+
+.badge {
+  display: inline-block; font-size: 10px; font-weight: 800;
+  letter-spacing: .1em; text-transform: uppercase; padding: 3px 9px; border-radius: 5px;
+}
+#q-meta  { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+#q-topic { font-size: 12px; color: #64748b; }
+#q-num   { font-size: 12px; color: #94a3b8; margin-left: auto; }
+#q-text  { font-size: 15.5px; font-weight: 500; line-height: 1.6; margin-bottom: 18px; color: #1e293b; }
+
+/* Drop zones */
+.zone {
+  border: 2px dashed #cbd5e1; border-radius: 10px; background: #ffffff;
+  min-height: 54px; padding: 10px; margin-bottom: 10px;
+  transition: border-color .15s, background .15s;
+}
+.zone.over { border-color: #7c3aed !important; background: rgba(124,58,237,.04) !important; }
+.zone-lbl  { font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: .07em; margin-bottom: 7px; }
+.chips-row { display: flex; flex-wrap: wrap; gap: 7px; min-height: 26px; }
+
+#cat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+/* Chips */
+.chip {
+  padding: 7px 11px; border-radius: 7px;
+  border: 1px solid #cbd5e1; background: #f8fafc; color: #475569;
+  font-size: 13px; cursor: grab; user-select: none; line-height: 1.4;
+  transition: border-color .15s, opacity .2s, box-shadow .15s;
+  pointer-events: auto;
+}
+.chip:hover { border-color: #7c3aed; box-shadow: 0 1px 4px rgba(124,58,237,.15); }
+.chip * { pointer-events: none; }
+.chip.code { font-family: 'IBM Plex Mono', monospace; font-size: 11.5px; white-space: pre; }
+.chip.ok   { border-color: #16a34a !important; background: #f0fdf4 !important; color: #15803d !important; }
+.chip.fail { border-color: #b91c1c !important; background: #fef2f2 !important; color: #b91c1c !important; }
+.chip.dragging { opacity: .3; }
+
+/* Match */
+.match-row  { display: grid; grid-template-columns: 180px 1fr; gap: 10px; margin-bottom: 8px; align-items: center; }
+.match-lbl  {
+  padding: 10px 14px; border-radius: 8px;
+  background: #f1f0ff; border: 1px solid #c4b5fd;
+  font-family: 'IBM Plex Mono', monospace; font-size: 13px; color: #6d28d9;
+}
+.match-slot {
+  padding: 8px 10px; border-radius: 8px; min-height: 44px;
+  border: 2px dashed #cbd5e1; background: #ffffff;
+  transition: border-color .15s, background .15s;
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+}
+.match-slot.over { border-color: #7c3aed !important; background: rgba(124,58,237,.04) !important; }
+.match-slot.ok   { border-color: #16a34a; background: #f0fdf4; }
+.match-slot.fail { border-color: #b91c1c; background: #fef2f2; }
+.slot-ph { font-size: 12px; color: #94a3b8; }
+
+/* Order */
+.ord-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 14px; border-radius: 8px; cursor: grab;
+  border: 1px solid #e2e8f0; background: #ffffff;
+  transition: border-color .12s, background .12s, box-shadow .12s;
+  user-select: none; margin-bottom: 6px;
+  box-shadow: 0 1px 3px rgba(0,0,0,.04);
+}
+.ord-row:hover { border-color: #c4b5fd; box-shadow: 0 2px 6px rgba(124,58,237,.1); }
+.ord-row.over { border-color: #7c3aed; background: rgba(124,58,237,.04); }
+.ord-row.ok   { border-color: #16a34a; background: #f0fdf4; }
+.ord-row.fail { border-color: #b91c1c; background: #fef2f2; }
+.ord-row * { pointer-events: none; }
+.ord-handle { color: #cbd5e1; font-size: 14px; flex-shrink: 0; }
+.ord-num    { font-size: 11px; color: #94a3b8; font-family: monospace; min-width: 18px; }
+.ord-text   { font-family: 'IBM Plex Mono', monospace; font-size: 12.5px; color: #0369a1; white-space: pre; }
+.ord-row.ok   .ord-text { color: #15803d; }
+.ord-row.fail .ord-text { color: #b91c1c; }
+.ord-hint { text-align: center; font-size: 11px; color: #94a3b8; margin-top: 4px; }
+
+/* Feedback */
+#feedback { margin-top: 16px; padding: 14px 18px; border-radius: 10px; display: none; }
+#feedback.ok   { background: #f0fdf4; border: 1px solid #86efac; }
+#feedback.fail { background: #fef2f2; border: 1px solid #fca5a5; }
+#fb-title { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 7px; }
+#feedback.ok   #fb-title { color: #16a34a; }
+#feedback.fail #fb-title { color: #b91c1c; }
+#fb-text { font-size: 13.5px; color: #475569; line-height: 1.7; white-space: pre-line; }
+
+#action-btn {
+  width: 100%; margin-top: 14px; padding: 13px; border-radius: 10px;
+  border: none; font-size: 14px; font-weight: 700; font-family: 'DM Sans', sans-serif;
+}
+#action-btn.go  { background: linear-gradient(135deg,#6d28d9,#0e7490); color: #fff; cursor: pointer; }
+#action-btn.off { background: #e2e8f0; color: #94a3b8; cursor: not-allowed; }
+
+/* Summary */
+#sum-top  { text-align: center; margin-bottom: 28px; }
+#sum-emoji { font-size: 44px; }
+#sum-pct  { font-size: 48px; font-weight: 800; font-family: 'IBM Plex Mono', monospace; color: #1e293b; line-height: 1.1; }
+#sum-pct span { font-size: 22px; color: #7c3aed; }
+#sum-sub  { font-size: 14px; color: #64748b; margin-top: 6px; }
+.res-row  { background: #ffffff; border-radius: 10px; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.05); }
+.res-row.ok   { border: 1px solid #86efac; }
+.res-row.fail { border: 1px solid #fca5a5; }
+.res-type { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 3px; }
+.res-q    { font-size: 13px; color: #64748b; }
+#restart  { width:100%; margin-top:20px; padding:14px; border-radius:10px; border:none; cursor:pointer; font-size:14px; font-weight:700; background:linear-gradient(135deg,#6d28d9,#0e7490); color:#fff; font-family:'DM Sans',sans-serif; }
+
+@keyframes fadeUp { from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)} }
+.fadein { animation: fadeUp .2s ease; }
+</style>
+</head>
+<body>
+
+<div id="header">
+  <div>
+    <div id="header-title"><span class="cs"> Object-Oriented Programming Concepts · Interactive Learning Tool</div>
+    <div id="header-sub">SIT771 · Made by Zoe Tinkler</div>
+  </div>
+  <div id="header-score"></div>
+</div>
+<div id="prog-track"><div id="prog-fill"></div></div>
+<div id="nav-dots"></div>
+
+<div id="main">
+  <div id="q-meta">
+    <span id="badge" class="badge"></span>
+    <span id="q-topic"></span>
+    <span id="q-num"></span>
+  </div>
+  <div id="q-text"></div>
+  <div id="board"></div>
+  <div id="feedback"><div id="fb-title"></div><div id="fb-text"></div></div>
+  <button id="action-btn" class="off" onclick="doAction()">Place all items first…</button>
+</div>
+
+<div id="summary">
+  <div id="sum-top">
+    <div id="sum-emoji"></div>
+    <div id="sum-pct"></div>
+    <div id="sum-sub"></div>
+  </div>
+  <div id="results-list"></div>
+  <button id="restart" onclick="restart()">Try Again 🔄</button>
+</div>
+
+<script>
+// ── DATA ──────────────────────────────────────────────────
+// Edit questions here. Three types supported:
+//   categorise — drag items into labelled buckets
+//   match      — drag definitions onto keyword slots
+//   order      — drag lines of code into the right sequence
+const QUESTIONS = [
+
+  // ══ LECTURE 1 — Intro to OOP ════════════════════════════
+  {
+    id:"cat1", type:"categorise", topic:"The Four OOP Pillars",
+    question:"Drag each concept into the correct Object-Oriented Programming Pillar",
+    categories:["Encapsulation","Abstraction","Inheritance","Polymorphism"],
+    items:[
+      {id:"c1_a",text:"private fields with public getters/setters", category:"Encapsulation"},
+      {id:"c1_b",text:"only showing what a class needs to expose",  category:"Abstraction"},
+      {id:"c1_c",text:"child class extends a parent class",          category:"Inheritance"},
+      {id:"c1_d",text:"virtual method resolved at runtime",          category:"Polymorphism"},
+      {id:"c1_e",text:"hiding internal implementation details",      category:"Encapsulation"},
+      {id:"c1_f",text:"Dog and Cat each override Speak()",           category:"Polymorphism"},
+      {id:"c1_g",text:"modelling only the fields relevant to context",category:"Abstraction"},
+      {id:"c1_h",text:"reusing base class behaviour in a subclass",  category:"Inheritance"},
+    ],
+    explanation:"Encapsulation bundles data and behaviour into a class and controls access using access modifiers (private, public, protected). It protects the internal state from being changed in unexpected ways. Private fields with public getters/setters are typically used.\n\nAbstraction hides the complexity by only exposing what's relevant to the caller. Encapsulation asks 'who can access this?', and Abstraction asks 'does the caller even need to know this exists?' An abstract class or interface is the mechanism that callers interact with the contract, not the implementation.\n\nInheritance lets a child class reuse and extend a parent class's fields and methods. This avoids duplicating shared behaviour, by fixing or changing it once in the base class which enables all subclasses to benefit automatically.\n\nPolymorphism means one method name can behave differently depending on the actual runtime type of the object. In C#, virtual/override allows this for example, when you call Speak() on an Animal reference that holds a Dog, it call's the Dog's version, and not Animal's.\n\nEncapsulation and Abstraction both involve hiding things, but for different reasons. Inheritance and Polymorphism both involve type hierarchies, but at different stages inheritance at design time and polymorphism at runtime.`",
+  },
+
+  {
+    id:"cat3", type:"categorise", topic:"Objects: States vs Behaviours",
+    question:"Sort each item — is it part of an object's state, or one of its behaviours?",
+    categories:["State (Fields / Properties)","Behaviour (Methods)"],
+    items:[
+      {id:"c3_a",text:"a student's name",               category:"State (Fields / Properties)"},
+      {id:"c3_b",text:"the balance in a bank account",  category:"State (Fields / Properties)"},
+      {id:"c3_c",text:"an animal making a sound",       category:"Behaviour (Methods)"},
+      {id:"c3_d",text:"calculating the area of a shape",category:"Behaviour (Methods)"},
+      {id:"c3_e",text:"the current speed of a car",     category:"State (Fields / Properties)"},
+      {id:"c3_f",text:"a robot getting a job done",     category:"Behaviour (Methods)"},
+      {id:"c3_g",text:"a patient's diagnosis",          category:"State (Fields / Properties)"},
+      {id:"c3_h",text:"checking if a password is valid",category:"Behaviour (Methods)"},
+    ],
+    explanation:"An object's state is the data it holds and describes what the object is at any given moment. This lives in fields and properties which can change over time for example an account's balance, or stay fixed (a Name), although always answers the question 'What does this object know about itself?'\n\nAn object's behaviour is what it does, action's it can perform, calculations it can make or decisions it can take. Behaviour lives in the methods. It answers the question 'What can this object do?\n\nThe two are closely related, behaviours almost always read or modify state. A BankAccount's Deposit() method (behaviour) changes its Balance (state).\n\nIf you can store it as a variable, it is probably state. If it involves a verb, calculating, checking etc it is probably a behaviour\n\nNotice that 'Checking if a password is valid' is a behaviour even though it sounds like a question. this would be a method returning bool, the checking process is the behaviour rather than the answer itself.\n\nThis state/behaviour difference is exactly what a class definition captures, fields and properties define the state template, methods define the behaviour template. Every object created from that class gets its own copy of the state, but shares the same behaviour.",
+  },
+
+  // ══ LECTURE 2 — Abstraction & Encapsulation ═════════════
+  {
+    id:"cat2", type:"categorise", topic:"Access Modifiers",
+    question:"Classify each description by the access modifier it best describes.",
+    categories:["public","private","protected","internal"],
+    items:[
+      {id:"c2_a",text:"Accessible from anywhere in any assembly",           category:"public"},
+      {id:"c2_b",text:"Accessible only within the declaring class",          category:"private"},
+      {id:"c2_c",text:"Accessible in the class and all its derived classes", category:"protected"},
+      {id:"c2_d",text:"Accessible within the same project/assembly only",    category:"internal"},
+      {id:"c2_e",text:"Default for class members - is the tightest restriction",    category:"private"},
+      {id:"c2_f",text:"Enables subclasses to access inherited state",        category:"protected"},
+    ],
+    explanation:"The four access modifer's form a spectrum from most to least restrictive private -> protected -> internal -> public.\n\nprivate is the default for class members and enforces encapsulation, nothing outside of the class can touch it.\n\nprotected extends that to subclasses only, which is why it's the right choice when designing a base class that needs to share state with it's children.\n\ninternal is about assembly boundaries rather than class hierachy, is useful for hiding implementation details from consumers of a library whilst still sharing them across your own project.\n\npublic has no restrictions at all.",
+  },
+
+  // ══ LECTURE 3 — Control Flow, Error Detection & Handling ═
+  {
+    id:"match3", type:"match", topic:"Loop Types",
+    question:"Match each loop type to the best description of when to use it.",
+    pairs:[
+      {id:"m3_a",left:"for",      right:"Best when you know exactly how many times to repeat"},
+      {id:"m3_b",left:"foreach",  right:"Automatically steps through every item in a collection"},
+      {id:"m3_c",left:"while",    right:"Keeps running as long as a condition is true, may never run at all"},
+      {id:"m3_d",left:"do-while", right:"Always runs the body at least once before checking the condition"},
+    ],
+    explanation:"for loops are great when you have a known count.\n\nforeach is perfect for arrays and lists and handles the index for you.\n\nwhile checks the condition first so it might never run.\n\ndo-while always runs at least once and is useful when you need to ask for input at least once before checking if it's valid.\n\n The key difference between while and do-while is whether the condition should be checked before or after the first run.",
+  },
+
+  {
+    id:"match2", type:"match", topic:"Runtime Exceptions",
+    question:"Match each exception to the scenario that causes it.",
+    pairs:[
+      {id:"m2_a",left:"NullReferenceException",   right:"Calling a method on a variable that has never been assigned an object"},
+      {id:"m2_b",left:"IndexOutOfRangeException", right:"Accessing array element [5] when the array only has 3 elements"},
+      {id:"m2_c",left:"DivideByZeroException",    right:"Integer division where the denominator is zero"},
+      {id:"m2_d",left:"StackOverflowException",   right:"A method keeps calling itself with no base case to stop it"},
+      {id:"m2_e",left:"OverflowException",        right:"A number becomes too large to fit in its data type in a checked context"},
+    ],
+    explanation:"Each exception has a specific cause.\n\nNullReferenceException means you are trying to use a variable that was declared but never assigned an object.\n\nIndexOutOfRangeException means you've gone past the array's last valid index.\n\nStackOverflowException usually means runaway recursion with no base case.\n\nOverflowException happens when a number exceeds the max value for its type (in a checked block).",
+  },
+
+  {
+    id:"order5", type:"order", topic:"Control Flow: if / else if / else",
+    question:"Put these lines in the right order to form a correct if / else if / else block that grades a score.",
+    lines:[
+      {id:"o5_a",text:'int score = 75;',                      order:0},
+      {id:"o5_b",text:'if (score >= 80) {',                   order:1},
+      {id:"o5_c",text:'    Console.WriteLine("HD");',         order:2},
+      {id:"o5_d",text:'} else if (score >= 70) {',            order:3},
+      {id:"o5_e",text:'    Console.WriteLine("D");',          order:4},
+      {id:"o5_f",text:'} else {',                             order:5},
+      {id:"o5_g",text:'    Console.WriteLine("C or below");', order:6},
+      {id:"o5_h",text:'}',                                    order:7},
+    ],
+    explanation:"The code checks conditions from top to bottom and runs the first one that is true. score >= 80 is checked first. Since 75 is not >= 80, it moves to else if (score >= 70) which is true, so it prints 'D'. The else at the end is a catch-all for anything that didn't match any earlier condition.",
+  },
+
+  {
+    id:"order1", type:"order", topic:"Error Handling: try-catch-finally",
+    question:"Drag the lines into the correct order to form a valid try-catch-finally block.",
+    lines:[
+      {id:"o1_a",text:"try {",                                      order:0},
+      {id:"o1_b",text:"    int result = 10 / divisor;",             order:1},
+      {id:"o1_c",text:"} catch (DivideByZeroException ex) {",       order:2},
+      {id:"o1_d",text:'    Console.WriteLine(ex.Message);',         order:3},
+      {id:"o1_e",text:"} finally {",                                order:4},
+      {id:"o1_f",text:'    Console.WriteLine("Cleanup complete");', order:5},
+      {id:"o1_g",text:"}",                                          order:6},
+    ],
+    explanation:"try wraps the risky code, catch handles a specific exception type, and finally always runs regardless of whether an exception occurred, making it the right place for cleanup.\n\nYou can have multiple catch blocks for different exception types, although finally is optional and there can only be one.",
+  },
+
+  // ══ LECTURE 4 — Modelling & Object/Class Relations ═══════
+  {
+    id:"cat4", type:"categorise", topic:"UML Class Relationships",
+    question:"Sort each scenario into the correct class relationship type.",
+    categories:["Association","Aggregation","Composition"],
+    items:[
+      {id:"c4_a",text:"A Doctor treats a Patient, both exist independently",     category:"Association"},
+      {id:"c4_b",text:"A House has Rooms, destroy the house, rooms are gone too", category:"Composition"},
+      {id:"c4_c",text:"A Department has Employees, employees remain if the department is deleted", category:"Aggregation"},
+      {id:"c4_d",text:"An Order contains OrderItems, items cannot exist without the Order", category:"Composition"},
+      {id:"c4_e",text:"A Student attends a Course, each has their own lifecycle", category:"Association"},
+      {id:"c4_f",text:"A ResearchLab has Employees, the lab owns them but they live on independently", category:"Aggregation"},
+    ],
+    explanation:"The three relationship types form a spectrum of dependency. Association is the lowest, where objects simply know about each other but have completly independent lifetimes.\n\nAggregation adds a whole/part structure, but the parts can survive without the whole (hollow diamond in a UML)\n\n Composition is the tightest, where the child's entire existence depends on the parent (solid diamond in UML).\n\nIf you delete the parent, do the children disappear too? If yes, Composition. If no, Aggregation.\n\n No parent/child structure at all, then Association.",
+  },
+
+  // ══ LECTURE 5 — Data Structures & Code Evaluation ════════
+  {
+    id:"match5", type:"match", topic:"Collections",
+    question:"Match each collection or concept to its best description.",
+    pairs:[
+      {id:"m5_a",left:"Array",            right:"Fixed size, strongly typed, elements accessed by index starting at 0"},
+      {id:"m5_b",left:"List<T>",          right:"Like an array but can grow and shrink, supports Add() and Remove()"},
+    ],
+    explanation:"Arrays are the most basic, have a fixed size, zero-indexed and fast.\n\nList<T> is essentially resizable array, and is used when you don't know the count upfront.",
+  },
+
+  // ══ LECTURE 6 — Responsibilities & Design Considerations ═
+  {
+    id:"match4", type:"match", topic:"Software Testing Types",
+    question:"Match each testing type to what it actually tests.",
+    pairs:[
+      {id:"m4_a",left:"Unit testing",        right:"Tests a single class or method in complete isolation"},
+      {id:"m4_b",left:"Integration testing", right:"Tests how several classes or components work correctly together"},
+      {id:"m4_c",left:"System testing",      right:"Tests the entire software end-to-end against the full requirements"},
+      {id:"m4_d",left:"Regression testing",  right:"Re-runs existing tests after a change to catch anything that broke"},
+    ],
+    explanation:"Testing is layered by scope. Unit Testing isolates one method or class, has no dependencies or other classes involved.\n\nIntegration testing checks thatthose units work correctly together.\n\nSystem testing treats the application as a black box and tests against requirements end-to-end.\n\nRegression testing is different in nature, and is not a scope. It is a timing. You run it after any change to catch anything that used to work but no longer does.",
+  },
+
+  // ══ LECTURE 7 — Inheritance & Polymorphism ═══════════════
+  {
+    id:"match1", type:"match", topic:"Inheritance Keywords",
+    question:"Match each C# keyword to what it means in an inheritance context.",
+    pairs:[
+      {id:"m1_a",left:"abstract",  right:"Class or method with no full implementation, child classes must provide it"},
+      {id:"m1_b",left:"virtual",   right:"Marks a method so child classes are allowed to replace it with their own version"},
+      {id:"m1_c",left:"override",  right:"Replaces a parent class method with a new implementation in the child class"},
+      {id:"m1_d",left:"protected", right:"Only accessible within the declaring class and any of its child classes"},
+      {id:"m1_e",left:"base",      right:"Calls a constructor or method from the parent class"},
+    ],
+    explanation:"abstract, virtual and override work as a chain. abstract says 'this must be implemented, but i'm not doing it here.'\n\nVirtual says 'I've implemented this, but you can replace it'\n\n override says 'I am replacing it.\n\nprotected and base are supporters, protected gives child classes access to parent state without exposing it publicly, and base lets a child reach up and call the parent's constructor or method. This is useful when you want to extend a behaviour rather than completely replace it!'",
+  },
+
+  {
+    id:"order2", type:"order", topic:"Inheritance & Polymorphism",
+    question:"Order these lines to correctly define a parent class with a virtual method and a child class that overrides it.",
+    lines:[
+      {id:"o2_a",text:'public class Animal {',                         order:0},
+      {id:"o2_b",text:'    public virtual string Speak() => "...";',   order:1},
+      {id:"o2_c",text:'}',                                             order:2},
+      {id:"o2_d",text:'public class Dog : Animal {',                   order:3},
+      {id:"o2_e",text:'    public override string Speak() => "Woof";', order:4},
+      {id:"o2_f",text:'}',                                             order:5},
+      {id:"o2_g",text:'Animal a = new Dog();',                         order:6},
+      {id:"o2_h",text:'Console.WriteLine(a.Speak()); // prints: Woof', order:7},
+    ],
+    explanation:"The parent class is defined first with virtual, signalling that Speak() can be replaced. The child uses override to provide it's own version. The critical line is the last one, a is a declared type Animal but holds a Dog object. C# resolves which Speak() to call at runtime based on the actual object, not the declared type.\n\nPolymorphism is present here, where you can write code that works on the base type and it automatically does the right thing for every subclass.",
+  },
+
+  {
+    id:"order3", type:"order", topic:"Class Definition & Constructor",
+    question:"Put these lines in the right order to define a valid Student class with a private field, a property, and a constructor.",
+    lines:[
+      {id:"o3_a",text:'public class Student {',              order:0},
+      {id:"o3_b",text:'    private string _name;',           order:1},
+      {id:"o3_c",text:'    public string Name { get; set; }',order:2},
+      {id:"o3_d",text:'    public Student(string name) {',   order:3},
+      {id:"o3_e",text:'        _name = name;',               order:4},
+      {id:"o3_f",text:'    }',                               order:5},
+      {id:"o3_g",text:'}',                                   order:6},
+    ],
+    explanation:"The private field stores the data, the property controls how it's accessed, and the constructor sets the initial state when an object is created. Both _name and Name exists, the field holds the value privately, and the property would expose it publicly.\n\nThe constructor takes a parameter so that each Student must be given a name at the point of creation, making invalid state impossible.\n\nIn C#, private fields use _camelCase, public properties use PascalCase",
+  },
+
+  {
+    id:"order4", type:"order", topic:"Abstract Classes",
+    question:"Order these lines to correctly define an abstract class and a concrete subclass that implements it.",
+    lines:[
+      {id:"o4_a",text:'public abstract class Shape {',              order:0},
+      {id:"o4_b",text:'    public abstract double Area();',         order:1},
+      {id:"o4_c",text:'}',                                         order:2},
+      {id:"o4_d",text:'public class Circle : Shape {',             order:3},
+      {id:"o4_e",text:'    private double _radius;',               order:4},
+      {id:"o4_f",text:'    public override double Area() {',       order:5},
+      {id:"o4_g",text:'        return Math.PI * _radius * _radius;',order:6},
+      {id:"o4_h",text:'    }',                                     order:7},
+      {id:"o4_i",text:'}',                                         order:8},
+    ],
+    explanation:"An abstract class is a partial template, and defines what derived classes must do (through abstract methods) without specifying how. The abstract Area() method is a contract, each shape subclass must provide its own implementation or it won't compile.\n\nYou cannot instaniate an abstract class directly (new Shape() is illegal), and any class with even one abstract method must be declared as abstract.\n\nThe Circle class fulfils the contract using override, providing the concrete implementation the abstract class left blank.",
+  },
+
+  {
+    id:"cat5", type:"categorise", topic:"Abstract Class vs Interface",
+    question:"Sort each statement — does it describe an Abstract Class, an Interface, or both?",
+    categories:["Abstract Class only","Interface only","Both"],
+    items:[
+      {id:"c5_a",text:"Can contain instance fields",                                    category:"Abstract Class only"},
+      {id:"c5_b",text:"No methods have any implementation",                             category:"Interface only"},
+      {id:"c5_c",text:"Cannot be instantiated directly",                                category:"Both"},
+      {id:"c5_d",text:"A class can only use one of these in C#",                       category:"Abstract Class only"},
+      {id:"c5_e",text:"A class can use more than one simultaneously",                  category:"Interface only"},
+      {id:"c5_f",text:"Can contain methods with a full implementation",                category:"Abstract Class only"},
+      {id:"c5_g",text:"Defines a contract that implementing/inheriting classes must fulfil", category:"Both"},
+    ],
+    explanation: `Both abstract classes and interfaces define contracts, they specify what a class must do without being instantiable themselves. The differences come down to flexibility and strictness.\n\nAn abstract class can carry state (instance fields) and partial implementation which is useful when related classes share some common behaviour. An interface has no implementation at all and no instance fields, only properties and method signatures. It is a pure contract.\n\nThe decisive practical difference: a class can only inherit from one abstract class, but it can implement as many interfaces as needed. This is why interfaces are used to connect unrelated classes for example, a Phone and a Book share no parent, but both can implement IComparableThing.`,
+  },
+
+  {
+    id:"match6", type:"match", topic:"Delegates and Lambda Expressions",
+    question:"Match each concept to its correct description.",
+    pairs:[
+      {id:"m6_a",left:"delegate",           right:"A type that holds a reference to a method with a matching signature and return type"},
+      {id:"m6_b",left:"callback",           right:"When the called method invokes behaviour that was passed in by the caller"},
+      {id:"m6_c",left:"lambda expression",  right:"An anonymous inline method declared with the => operator and no separate method name needed"},
+      {id:"m6_d",left:"closure",            right:"A lambda that can access variables from the surrounding scope it was declared in"},
+    ],
+    explanation: `A delegate is essentially a variable that holds a method. It lets you pass behaviour around like data. This is useful for when you want the caller to decide how something is done, for example which comparison logic to use when sorting.\n\nA callback is the pattern that delegates enable, the calling code passes a method in, and the called code invokes it at the right moment, the caller's logic runs from inside the callee.\n\nLambda expressions are shorthand delegates, instead of declaring a full named method just to pass it somewhere once, you write the logic inline with =>. Closure is what makes lambdas powerful: they can read and use variables from the method they were written inside, even though they execute elsewhere.`,
+  }
+
+];
+
+const TL={categorise:"SORT",match:"MATCH",order:"ORDER"};
+const TC={categorise:"#0891b2",match:"#7c3aed",order:"#059669"};
+
+// ── STATE ─────────────────────────────────────────────────
+let cidx=0, submitted=false, results=[];
+const ST={};
+
+function initST(){
+  QUESTIONS.forEach(q=>{
+    if(q.type==="categorise") ST[q.id]={};
+    if(q.type==="match")      ST[q.id]={a:{}};
+    if(q.type==="order")      ST[q.id]={ord:shuffle(q.lines.map(l=>l.id))};
+  });
+}
+function shuffle(a){return [...a].sort(()=>Math.random()-.5);}
+function isOK(q){
+  if(q.type==="categorise")return q.items.every(it=>ST[q.id][it.id]===it.category);
+  if(q.type==="match")     return q.pairs.every(p=>ST[q.id].a[p.id]===p.id);
+  if(q.type==="order")     return q.lines.every((l,i)=>ST[q.id].ord[i]===l.id);
+}
+function canCheck(q){
+  if(q.type==="categorise")return q.items.every(it=>ST[q.id][it.id]);
+  if(q.type==="match")     return q.pairs.every(p=>ST[q.id].a[p.id]);
+  return true;
+}
+
+// ── ACTIVE DRAG ───────────────────────────────────────────
+let DID=null;   // chip id being dragged
+let DORD=null;  // order row index being dragged
+
+// ── RENDER ────────────────────────────────────────────────
+function render(){
+  const q=QUESTIONS[cidx];
+  const nOK=results.filter(r=>r.ok).length;
+
+  document.getElementById('header-score').innerHTML=
+    `${results.length}/${QUESTIONS.length} done`+(nOK>0?` &nbsp;<span style="color:#4ade80">${nOK} ✓</span>`:'');
+  document.getElementById('prog-fill').style.width=`${results.length/QUESTIONS.length*100}%`;
+
+  // nav
+  const nd=document.getElementById('nav-dots');
+  nd.innerHTML='';
+  QUESTIONS.forEach((qq,i)=>{
+    const r=results.find(r=>r.id===qq.id);
+    const b=document.createElement('button');
+    b.className='ndot'+(r?(r.ok?' done-ok':' done-fail'):'')+(i===cidx&&!r?' active':'');
+    b.textContent='Q'+(i+1); b.title=qq.topic;
+    b.onclick=()=>jump(i);
+    nd.appendChild(b);
+  });
+
+  const bdg=document.getElementById('badge');
+  bdg.textContent=TL[q.type];
+  bdg.style.cssText=`background:white;color:${TC[q.type]};border:1px solid ${TC[q.type]};`;
+  document.getElementById('q-topic').textContent=q.topic;
+  document.getElementById('q-num').textContent=`${cidx+1} / ${QUESTIONS.length}`;
+  document.getElementById('q-text').textContent=q.question;
+
+  const board=document.getElementById('board');
+  board.innerHTML=''; board.className='fadein';
+  if(q.type==="categorise") buildCat(q,board);
+  if(q.type==="match")      buildMatch(q,board);
+  if(q.type==="order")      buildOrder(q,board);
+
+  const fb=document.getElementById('feedback');
+  if(submitted){
+    fb.style.display='block';
+    const ok=isOK(q);
+    fb.className=ok?'ok':'fail';
+    document.getElementById('fb-title').textContent=ok?'✓  Correct!':'Not quite — correct answers highlighted';
+    document.getElementById('fb-text').textContent=q.explanation;
+  } else { fb.style.display='none'; }
+
+  const btn=document.getElementById('action-btn');
+  const last=cidx===QUESTIONS.length-1;
+  if(submitted){ btn.className='go'; btn.textContent=last?'View Results 🎓':'Next Question →'; }
+  else if(canCheck(q)){ btn.className='go'; btn.textContent='Check Answer ✓'; }
+  else { btn.className='off'; btn.textContent='Place all items first…'; }
+}
+
+// ── CATEGORISE ────────────────────────────────────────────
+function buildCat(q,board){
+  const s=ST[q.id];
+
+  const pool=mkZone('Items — drag into a category below');
+  q.items.filter(it=>!s[it.id]).forEach(it=>
+    pool.querySelector('.chips-row').appendChild(mkChip(it.id,it.text))
+  );
+  onDrop(pool, ()=>{ delete s[DID]; DID=null; render(); });
+  board.appendChild(pool);
+
+  const grid=document.createElement('div'); grid.id='cat-grid';
+  q.categories.forEach(cat=>{
+    const zone=mkZone(cat,true);
+    q.items.filter(it=>s[it.id]===cat).forEach(it=>{
+      const chip=mkChip(it.id,it.text);
+      if(submitted) chip.classList.add(it.category===cat?'ok':'fail');
+      zone.querySelector('.chips-row').appendChild(chip);
+    });
+    onDrop(zone, ()=>{ s[DID]=cat; DID=null; render(); });
+    grid.appendChild(zone);
+  });
+  board.appendChild(grid);
+}
+
+// ── MATCH ─────────────────────────────────────────────────
+function buildMatch(q,board){
+  const s=ST[q.id].a;
+  const used=new Set(Object.values(s));
+
+  const pool=mkZone('Definitions — drag onto a keyword slot');
+  q.pairs.filter(p=>!used.has(p.id)).forEach(p=>
+    pool.querySelector('.chips-row').appendChild(mkChip(p.id,p.right))
+  );
+  onDrop(pool, ()=>{
+    Object.keys(s).forEach(k=>{ if(s[k]===DID) delete s[k]; });
+    DID=null; render();
+  });
+  board.appendChild(pool);
+
+  q.pairs.forEach(pair=>{
+    const row=document.createElement('div'); row.className='match-row';
+    const lbl=document.createElement('div'); lbl.className='match-lbl'; lbl.textContent=pair.left;
+    const slot=document.createElement('div'); slot.className='match-slot';
+
+    const asId=s[pair.id];
+    if(asId){
+      const ap=q.pairs.find(p=>p.id===asId);
+      const chip=mkChip(ap.id,ap.right);
+      if(submitted){ chip.classList.add(asId===pair.id?'ok':'fail'); slot.classList.add(asId===pair.id?'ok':'fail'); }
+      slot.appendChild(chip);
+    } else {
+      const ph=document.createElement('span'); ph.className='slot-ph'; ph.textContent='Drop here';
+      slot.appendChild(ph);
+    }
+
+    // allow dragging chip OUT of slot back to pool via chip dragstart (handled globally)
+    onDropEl(slot, ()=>{
+      if(!DID) return;
+      Object.keys(s).forEach(k=>{ if(s[k]===DID) delete s[k]; });
+      s[pair.id]=DID; DID=null; render();
+    });
+
+    row.appendChild(lbl); row.appendChild(slot);
+    board.appendChild(row);
+  });
+}
+
+// ── ORDER ─────────────────────────────────────────────────
+function buildOrder(q,board){
+  const s=ST[q.id];
+  const byId=id=>q.lines.find(l=>l.id===id);
+
+  s.ord.forEach((id,idx)=>{
+    const line=byId(id);
+    const row=document.createElement('div');
+    const correct=q.lines[idx].id===id;
+    row.className='ord-row'+(submitted?(correct?' ok':' fail'):'');
+    row.draggable=!submitted;
+    row.innerHTML=`<span class="ord-handle">⠿</span><span class="ord-num">${idx+1}</span><span class="ord-text">${esc(line.text)}</span>`;
+
+    if(!submitted){
+      row.addEventListener('dragstart',e=>{
+        DORD=idx; e.dataTransfer.effectAllowed='move';
+        setTimeout(()=>row.style.opacity='.35',0);
+      });
+      row.addEventListener('dragend',()=>{
+        row.style.opacity='';DORD=null;
+        document.querySelectorAll('.ord-row.over').forEach(r=>r.classList.remove('over'));
+      });
+      row.addEventListener('dragover',e=>{
+        e.preventDefault();e.stopPropagation();
+        if(DORD===null||DORD===idx)return;
+        document.querySelectorAll('.ord-row.over').forEach(r=>r.classList.remove('over'));
+        row.classList.add('over');
+      });
+      row.addEventListener('dragleave',()=>row.classList.remove('over'));
+      row.addEventListener('drop',e=>{
+        e.preventDefault();e.stopPropagation();
+        row.classList.remove('over');
+        if(DORD===null||DORD===idx)return;
+        const arr=[...s.ord];
+        const [mv]=arr.splice(DORD,1);
+        const to=DORD<idx?idx-1:idx;
+        arr.splice(to,0,mv);
+        s.ord=arr; DORD=null; render();
+      });
+    }
+    board.appendChild(row);
+  });
+
+  if(!submitted){
+    const h=document.createElement('div');
+    h.className='ord-hint'; h.textContent='↕ Drag lines to reorder';
+    board.appendChild(h);
+  }
+}
+
+// ── HELPERS ───────────────────────────────────────────────
+function mkZone(label,small=false){
+  const d=document.createElement('div'); d.className='zone';
+  d.innerHTML=`<div class="zone-lbl">${esc(label)}</div><div class="chips-row"></div>`;
+  return d;
+}
+
+function mkChip(id,text){
+  const d=document.createElement('div');
+  d.className='chip'; d.textContent=text; d.draggable=!submitted;
+  if(!submitted){
+    d.addEventListener('dragstart',e=>{
+      DID=id; e.dataTransfer.effectAllowed='move';
+      e.dataTransfer.setData('text/plain',id);
+      setTimeout(()=>d.classList.add('dragging'),0);
+    });
+    d.addEventListener('dragend',()=>d.classList.remove('dragging'));
+  }
+  return d;
+}
+
+// attach dragover+drop to a .zone element
+function onDrop(zone, dropFn){
+  zone.addEventListener('dragover',e=>{
+    e.preventDefault(); e.stopPropagation();
+    zone.classList.add('over');
+  });
+  zone.addEventListener('dragleave',e=>{
+    if(!zone.contains(e.relatedTarget)) zone.classList.remove('over');
+  });
+  zone.addEventListener('drop',e=>{
+    e.preventDefault(); e.stopPropagation();
+    zone.classList.remove('over');
+    if(DID) dropFn();
+  });
+}
+
+// attach to non-.zone element (match slots)
+function onDropEl(el, dropFn){
+  el.addEventListener('dragover',e=>{
+    e.preventDefault(); e.stopPropagation();
+    el.classList.add('over');
+  });
+  el.addEventListener('dragleave',e=>{
+    if(!el.contains(e.relatedTarget)) el.classList.remove('over');
+  });
+  el.addEventListener('drop',e=>{
+    e.preventDefault(); e.stopPropagation();
+    el.classList.remove('over');
+    dropFn();
+  });
+}
+
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+// ── ACTIONS ───────────────────────────────────────────────
+function doAction(){
+  const q=QUESTIONS[cidx];
+  if(submitted){
+    submitted=false;
+    if(cidx===QUESTIONS.length-1){showSummary();return;}
+    cidx++; render(); return;
+  }
+  if(!canCheck(q))return;
+  results.push({id:q.id,type:q.type,topic:q.topic,question:q.question,ok:isOK(q)});
+  submitted=true; render();
+}
+
+function jump(i){
+  submitted=!!results.find(r=>r.id===QUESTIONS[i].id);
+  cidx=i; render();
+}
+
+// ── SUMMARY ───────────────────────────────────────────────
+function showSummary(){
+  document.getElementById('main').style.display='none';
+  document.getElementById('summary').style.display='block';
+  const ok=results.filter(r=>r.ok).length;
+  const pct=Math.round(ok/results.length*100);
+  document.getElementById('sum-emoji').textContent=pct>=90?'🏆':pct>=70?'🎓':pct>=50?'👏':'💪';
+  document.getElementById('sum-pct').innerHTML=`${pct}<span>%</span>`;
+  document.getElementById('sum-sub').textContent=`${ok} of ${results.length} correct`;
+  const list=document.getElementById('results-list');
+  list.innerHTML='';
+  results.forEach(r=>{
+    const d=document.createElement('div');
+    d.className='res-row '+(r.ok?'ok':'fail');
+    const qt=r.question.length>70?r.question.slice(0,70)+'…':r.question;
+    d.innerHTML=`<div><div class="res-type" style="color:${TC[r.type]}">${TL[r.type]} · ${esc(r.topic)}</div><div class="res-q">${esc(qt)}</div></div><span style="font-size:18px">${r.ok?'✅':'❌'}</span>`;
+    list.appendChild(d);
+  });
+}
+
+function restart(){
+  cidx=0;submitted=false;results=[];
+  initST();
+  document.getElementById('summary').style.display='none';
+  document.getElementById('main').style.display='block';
+  render();
+}
+
+initST();
+render();
+</script>
+</body>
+</html>
